@@ -6,6 +6,10 @@ fundo escuro com brilho, vidro, branco quando se carrega.
 
 **[Descarregar o APK](https://github.com/JoaoAntunesss/TV-Remote-designUNIQUE/releases/latest/download/ComandoTV.apk)**
 
+<p align="center"><img src="docs/capturas/comando.webp" width="32%" alt="Comando TV com o ecrã da TV no telemóvel"></p>
+
+Mais na [página do Comando TV](https://awdigital.pt/tv-remote/).
+
 ## O que faz
 - **Zona de toque:** desliza para mexer, toca para OK, mantém para OK longo.
 - **Botões:** Voltar, Início, Play/Pausa, Menu, volume (−, sem som, +), pesquisar, escrever na TV, ⏪ ⏩, canal ▲ ▼, ligar/desligar.
