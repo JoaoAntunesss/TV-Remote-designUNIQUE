@@ -752,9 +752,16 @@ public class MainActivity extends Activity implements AtvClient.Listener {
                 .setTitle("Escrever na TV")
                 .setMessage("Abre primeiro uma caixa de pesquisa ou de texto na TV.")
                 .setView(t)
-                .setPositiveButton("Enviar", (d, w) -> { client.type(t.getText().toString()); })
+                .setPositiveButton("Enviar", (d, w) -> sendText(t.getText().toString()))
                 .setNegativeButton("Cancelar", null)
                 .show();
+    }
+
+    private void sendText(String text) {
+        if (!hasAdb) { if (client != null) client.type(text); return; }
+        if (adb == null || !adb.connected()) { toast("Falta aceitar a depuração na TV"); return; }
+        // Android's "input text" only knows plain letters: "ação" goes as "acao"
+        adb.type(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
     }
 
     /** HTTP to the TV home screen (port 8765). Callback gets null on failure. */
@@ -1185,7 +1192,8 @@ public class MainActivity extends Activity implements AtvClient.Listener {
 
     private void start(String host) {
         if (hasAtv || !hasAdb) {
-            AtvClient c = new AtvClient(host, this);
+            // with ADB we type through it, so the TV keeps showing its own keyboard
+            AtvClient c = new AtvClient(host, this, !hasAdb);
             client = c;
             new Thread(c::run).start();
         }
