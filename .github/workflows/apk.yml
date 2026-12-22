@@ -22,11 +22,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/ComandoTV.apk ComandoTV.apk
+          # a app lê este ficheiro para saber se há versão nova
+          NOTAS="$(git log -1 --format=%s)" python3 - <<'PY'
+          import json, os, re
+          m = open('AndroidManifest.xml', encoding='utf-8').read()
+          json.dump({'codigo': int(re.search(r'versionCode="(\d+)"', m)[1]), 'versao': re.search(r'versionName="([^"]+)"', m)[1],
+                     'notas': os.environ['NOTAS'], 'tamanho': os.path.getsize('ComandoTV.apk')}, open('versao.json', 'w'), ensure_ascii=False)
+          PY
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest ComandoTV.apk --clobber
+            gh release upload latest ComandoTV.apk versao.json --clobber
             gh release edit latest --title "Comando TV (build ${{ github.run_number }})"
           else
-            gh release create latest ComandoTV.apk --title "Comando TV (build ${{ github.run_number }})" --notes "Instala no telemóvel Android. As versões novas instalam por cima."
+            gh release create latest ComandoTV.apk versao.json --title "Comando TV (build ${{ github.run_number }})" --notes "Instala no telemóvel Android. As versões novas instalam por cima."
           fi
       - uses: actions/upload-artifact@v4
         with: { name: ComandoTV-apk, path: ComandoTV.apk }

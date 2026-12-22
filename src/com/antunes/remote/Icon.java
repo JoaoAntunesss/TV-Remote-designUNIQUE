@@ -13,7 +13,8 @@ import android.graphics.drawable.Drawable;
 final class Icon extends Drawable {
     static final int BACK = 0, HOME = 1, PLAY_PAUSE = 2, MENU = 3, VOL_DOWN = 4, VOL_UP = 5, MUTE = 6, POWER = 7,
             GEAR = 8, SCREEN = 9, UP = 10, DOWN = 11, LEFT = 12, RIGHT = 13, SEARCH = 14, FIRE = 15, INPUT = 16,
-            IMAGE = 17, CLOCK = 18, KEYBOARD = 19, REW = 20, FWD = 21, SPLIT = 22, APPS = 23, CAST = 24;
+            IMAGE = 17, CLOCK = 18, KEYBOARD = 19, REW = 20, FWD = 21, SPLIT = 22, APPS = 23, CAST = 24,
+            RETURN = 25, PLUS = 26, MINUS = 27, REMOTE = 28, SEND = 29, MUSIC = 30, FILE = 31, LINK = 32;
     private final int type;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -112,6 +113,14 @@ final class Icon extends Drawable {
                 stroke(2f); poly(3, 9, 3, 6.5f, 4.5f, 5, 19.5f, 5, 21, 6.5f, 21, 17.5f, 19.5f, 19, 14, 19); c.drawPath(path, p);
                 arc(c, 3, 19, 5, -90, 90); arc(c, 3, 19, 9, -90, 90);
                 fill(); c.drawCircle(4, 18, 1.6f, p); break;
+            case RETURN: stroke(2.2f); poly(9, 5, 4.5f, 9.5f, 9, 14); c.drawPath(path, p); c.drawLine(4.5f, 9.5f, 14.5f, 9.5f, p); arc(c, 14.5f, 14.25f, 4.75f, -90, 180); c.drawLine(14.5f, 19, 11, 19, p); break;
+            case PLUS: stroke(2.2f); c.drawLine(12, 5, 12, 19, p); c.drawLine(5, 12, 19, 12, p); break;
+            case MINUS: stroke(2.2f); c.drawLine(5, 12, 19, 12, p); break;
+            case REMOTE: stroke(2f); rr(c, 7, 2.5f, 17, 21.5f, 3.5f); c.drawCircle(12, 8.5f, 2, p); c.drawLine(12, 14.5f, 12, 14.6f, p); break;
+            case SEND: stroke(2.2f); c.drawLine(12, 4, 12, 15, p); poly(7.5f, 8.5f, 12, 4, 16.5f, 8.5f); c.drawPath(path, p); poly(4, 15.5f, 4, 20, 20, 20, 20, 15.5f); c.drawPath(path, p); break;
+            case MUSIC: stroke(2f); c.drawCircle(7, 17.5f, 2.8f, p); c.drawCircle(17, 15.5f, 2.8f, p); poly(9.8f, 17.5f, 9.8f, 6, 19.8f, 4, 19.8f, 15.5f); c.drawPath(path, p); break;
+            case FILE: stroke(2f); poly(14, 3, 6, 3, 6, 21, 18, 21, 18, 7, 14, 3, 14, 7, 18, 7); c.drawPath(path, p); break;
+            case LINK: stroke(2.2f); arc(c, 8, 12, 4.5f, 60, 240); arc(c, 16, 12, 4.5f, 240, 240); c.drawLine(9, 12, 15, 12, p); break;
             case APPS:
                 fill();
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) rr(c, 4 + i * 6, 4 + j * 6, 8 + i * 6, 8 + j * 6, 1.2f);
