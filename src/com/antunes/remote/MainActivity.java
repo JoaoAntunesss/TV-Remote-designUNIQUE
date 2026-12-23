@@ -88,7 +88,9 @@ public class MainActivity extends Activity implements AtvClient.Listener {
     private boolean askedTvShare;
     private TextView mirrorMsg;
     private GridLayout apps;
-    private LinearLayout bgChips;
+    private LinearLayout bgChips, routinesBox;
+    /** The routine running now, or null. */
+    private volatile Routine running;
     private NsdManager nsd;
     private NsdManager.DiscoveryListener discovery;
     private WifiManager.MulticastLock lock;
@@ -398,6 +400,11 @@ public class MainActivity extends Activity implements AtvClient.Listener {
         apps.setColumnCount(3);
         col.addView(apps, new LinearLayout.LayoutParams(-1, -2));
 
+        col.addView(section("Rotinas"));
+        routinesBox = vlay();
+        col.addView(routinesBox, new LinearLayout.LayoutParams(-1, -2));
+        fillRoutines();
+
         col.addView(section("Na TV"));
         Object[][] acts = hasLauncher ? new Object[][]{
             {Icon.INPUT, "Fontes HDMI", (Runnable) this::sources},
@@ -610,6 +617,175 @@ public class MainActivity extends Activity implements AtvClient.Listener {
         dialog().setTitle("Trocar com qual atalho?").setItems(names, (d, w) -> setSlot(w, pkg)).setNegativeButton("Cancelar", null).show();
     }
 
+    // ------------------------------------------------------------ routines: several keys with one touch (one list per TV)
+
+    private List<Routine> routines() { return Routine.parse(prefs.getString("rot:" + host(), "")); }
+
+    private void saveRoutines(List<Routine> l) {
+        prefs.edit().putString("rot:" + host(), Routine.save(l)).apply();
+        fillRoutines();
+    }
+
+    private void fillRoutines() {
+        if (routinesBox == null) return;
+        routinesBox.removeAllViews();
+        List<Routine> l = routines();
+        for (int i = 0; i < l.size(); i++) {
+            int n = i;
+            Routine r = l.get(i);
+            List<String> what = new ArrayList<>();
+            for (String s : r.steps) what.add(stepName(s));
+            View v = item(Icon.PLAY_PAUSE, r.name, android.text.TextUtils.join(", ", what), () -> runRoutine(r), () -> editRoutine(r, n));
+            v.setContentDescription("Rotina " + r.name + ". Mantém para mudar");
+            routinesBox.addView(v, lp(-1, dp(64), 0, 0, 0, dp(8)));
+        }
+        routinesBox.addView(item(Icon.PLUS, "Criar uma rotina", l.isEmpty() ? "Vários passos com um só toque" : null, this::newRoutine), lp(-1, l.isEmpty() ? dp(64) : dp(54), 0, 0, 0, dp(8)));
+    }
+
+    private String stepName(String s) {
+        int n = Routine.kind(s).equals("app") ? 0 : Routine.number(s);
+        switch (Routine.kind(s)) {
+            case "app":
+                JSONObject o = appByPkg(Routine.arg(s));
+                return "Abrir " + (o == null ? appName(Routine.arg(s)) : o.optString("label", Routine.arg(s)));
+            case "vol": return (n > 0 ? "Subir o volume " : "Baixar o volume ") + Math.abs(n);
+            case "wait": return n == 1 ? "Esperar 1 segundo" : "Esperar " + n + " segundos";
+            case "sleep": return "Desligar daqui a " + (n == 60 ? "1 hora" : n == 90 ? "1 hora e meia" : n == 120 ? "2 horas" : n + " minutos");
+            default: return n == AtvClient.K_HOME ? "Ecrã inicial" : n == AtvClient.K_MUTE ? "Sem som" : n == AtvClient.K_TV_INPUT ? "Fontes HDMI"
+                    : n == AtvClient.K_PLAY_PAUSE ? "Reproduzir ou pausar" : n == 223 ? "Desligar a TV" : "Tecla " + n;
+        }
+    }
+
+    private void newRoutine() {
+        if (host().isEmpty()) { toast("Primeiro junta uma TV"); return; }
+        dialog().setTitle("Criar uma rotina").setItems(new String[]{"Boa noite: baixa o volume e desliga daqui a 30 minutos", "Ver uma app: abre-a e acerta o volume", "Do zero"}, (d, w) -> {
+            Routine r = new Routine(w == 0 ? "Boa noite" : "");
+            if (w == 0) { r.steps.add("vol=-5"); r.steps.add("sleep=30"); }
+            if (w == 1) pickApp(pkg -> { r.name = Routine.clean(stepName("app=" + pkg).replace("Abrir", "Ver")); r.steps.add("app=" + pkg); r.steps.add("vol=+5"); editRoutine(r, -1); });
+            else editRoutine(r, -1);
+        }).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void pickApp(java.util.function.Consumer<String> done) {
+        JSONArray a = appList();
+        List<String> names = new ArrayList<>(), pkgs = new ArrayList<>();
+        for (int j = 0; j < a.length(); j++) {
+            JSONObject o = a.optJSONObject(j);
+            if (o == null || !Routine.valid("app=" + o.optString("pkg"))) continue;
+            pkgs.add(o.optString("pkg"));
+            names.add(o.optString("label", o.optString("pkg")));
+        }
+        if (pkgs.isEmpty()) { toast("Ainda não tenho a lista de apps da TV"); return; }
+        dialog().setTitle("Que app?").setItems(names.toArray(new String[0]), (d, w) -> done.accept(pkgs.get(w))).setNegativeButton("Cancelar", null).show();
+    }
+
+    /** at: its place in the list, or -1 for a new one. Works on a copy, so that leaving changes nothing. */
+    private void editRoutine(Routine from, int at) {
+        Routine r = new Routine(from.name);
+        r.steps.addAll(from.steps);
+        LinearLayout box = vlay();
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("Nome, por exemplo Boa noite");
+        name.setText(r.name);
+        box.addView(name);
+        LinearLayout list = vlay();
+        box.addView(list, lp(-1, -2, 0, dp(8), 0, 0));
+        Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            list.removeAllViews();
+            for (int i = 0; i < r.steps.size(); i++) {
+                int n = i;
+                LinearLayout line = hlay();
+                TextView t = text(15, TXT, null);
+                t.setText((n + 1) + ". " + stepName(r.steps.get(n)));
+                line.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView x = text(14, RED, "sans-serif-medium");
+                x.setText("Tirar");
+                x.setGravity(Gravity.CENTER);
+                x.setMinHeight(dp(48));
+                x.setPadding(dp(12), 0, dp(4), 0);
+                x.setContentDescription("Tirar o passo " + (n + 1));
+                x.setOnClickListener(v -> { r.steps.remove(n); draw[0].run(); });
+                line.addView(x);
+                list.addView(line);
+            }
+            if (r.steps.size() >= Routine.MAX_STEPS) return;
+            TextView add = text(15, TXT, "sans-serif-medium");
+            add.setText("+ Juntar um passo");
+            add.setGravity(Gravity.CENTER_VERTICAL);
+            add.setMinHeight(dp(48));
+            add.setOnClickListener(v -> pickStep(s -> { r.steps.add(s); draw[0].run(); }));
+            list.addView(add);
+        };
+        draw[0].run();
+        ScrollView sc = new ScrollView(this);
+        sc.addView(box);
+        AlertDialog.Builder b = dialog().setTitle(at < 0 ? "Nova rotina" : "Mudar a rotina").setView(sc)
+                .setNegativeButton("Cancelar", null).setPositiveButton("Guardar", null);
+        if (at >= 0) b.setNeutralButton("Apagar", (d, w) -> { List<Routine> l = routines(); if (at < l.size()) l.remove(at); saveRoutines(l); });
+        AlertDialog d = b.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { // stays open while something is missing
+            r.name = Routine.clean(name.getText().toString());
+            if (r.name.isEmpty()) { toast("Falta o nome"); return; }
+            if (r.steps.isEmpty()) { toast("Junta pelo menos um passo"); return; }
+            List<Routine> l = routines();
+            if (at >= 0 && at < l.size()) l.set(at, r); else l.add(r);
+            saveRoutines(l);
+            d.dismiss();
+        });
+    }
+
+    private void pickStep(java.util.function.Consumer<String> done) {
+        String[] fixed = {"vol=+5", "vol=+10", "vol=-5", "vol=-10", "key=" + AtvClient.K_MUTE, "key=" + AtvClient.K_HOME, "key=" + AtvClient.K_PLAY_PAUSE,
+                "key=" + AtvClient.K_TV_INPUT, "wait=5", "wait=10", "key=223", "sleep=30", "sleep=60", "sleep=120"};
+        String[] names = new String[fixed.length + 1];
+        names[0] = "Abrir uma app";
+        for (int i = 0; i < fixed.length; i++) names[i + 1] = stepName(fixed[i]);
+        dialog().setTitle("Que passo?").setItems(names, (d, w) -> {
+            if (w == 0) pickApp(p -> done.accept("app=" + p)); else done.accept(fixed[w - 1]);
+        }).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void runRoutine(Routine r) {
+        if (running != null) { running = null; toast("Rotina parada"); return; }
+        if (!tvReady()) { toast("A TV não está ligada"); return; }
+        Remote tv = client;
+        String h = host();
+        boolean google = hasAtv || !hasAdb;
+        running = r;
+        toast("A fazer: " + r.name + ". Toca outra vez para parar");
+        new Thread(() -> {
+            boolean ok = true;
+            try {
+                for (String s : r.steps) {
+                    if (running != r) return;
+                    if (tv != client || !tv.connected()) { ok = false; break; }
+                    switch (Routine.kind(s)) {
+                        case "app": tv.open(Routine.arg(s)); break;
+                        case "vol":
+                            int n = Routine.number(s);
+                            for (int i = 0; i < Math.abs(n) && running == r; i++) {
+                                tv.key(n > 0 ? AtvClient.K_VOL_UP : AtvClient.K_VOL_DOWN);
+                                Thread.sleep(140);
+                            }
+                            break;
+                        case "sleep": Sleep.set(this, h, google, Routine.number(s)); break;
+                        case "key": tv.key(Routine.number(s)); break;
+                        default: break;
+                    }
+                    for (long t = Routine.pause(s); t > 0 && running == r; t -= 100) Thread.sleep(Math.min(100, t));
+                }
+            } catch (InterruptedException ignored) {
+            } finally {
+                boolean done = running == r, fine = ok;
+                if (done) running = null;
+                ui.post(() -> { if (done && !isDestroyed()) toast(fine ? r.name + ": feito" : "A TV desligou-se a meio da rotina"); });
+            }
+        }).start();
+    }
+
     // ------------------------------------------------------------ switching TVs and options
 
     private AlertDialog.Builder dialog() { return new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert); }
@@ -702,7 +878,7 @@ public class MainActivity extends Activity implements AtvClient.Listener {
                     List<String[]> l = tvs();
                     l.removeIf(x -> x[0].equals(h));
                     saveTvs(l);
-                    prefs.edit().remove("fav:" + h).remove("caps:" + h).apply();
+                    prefs.edit().remove("fav:" + h).remove("rot:" + h).remove("caps:" + h).apply();
                     if (!l.isEmpty()) { switchTv(l.get(0)[0], l.get(0)[1]); return; }
                     disconnect();
                     prefs.edit().remove("host").remove("name").apply();
@@ -877,7 +1053,9 @@ public class MainActivity extends Activity implements AtvClient.Listener {
     }
 
     /** A line with an icon, a name and, if it helps, what it does. */
-    private View item(int icon, String label, String sub, Runnable act) {
+    private View item(int icon, String label, String sub, Runnable act) { return item(icon, label, sub, act, null); }
+
+    private View item(int icon, String label, String sub, Runnable act, Runnable held) {
         LinearLayout t = hlay();
         t.setPadding(dp(16), 0, dp(16), 0);
         GradientDrawable bg = card(dp(16));
@@ -895,11 +1073,12 @@ public class MainActivity extends Activity implements AtvClient.Listener {
             TextView s = text(13, MUT, null);
             s.setText(sub);
             s.setSingleLine(true);
+            s.setEllipsize(android.text.TextUtils.TruncateAt.END);
             names.addView(s);
         }
         t.addView(names, lp(-2, -2, dp(16), 0, 0, 0));
         press(t, () -> { bg.setColor(TXT); l.setTextColor(BG); ic.setColor(BG); },
-                () -> { bg.setColor(CARD); l.setTextColor(TXT); ic.setColor(TXT); }, act, null, 0);
+                () -> { bg.setColor(CARD); l.setTextColor(TXT); ic.setColor(TXT); }, act, held, 0);
         return t;
     }
 

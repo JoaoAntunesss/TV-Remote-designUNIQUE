@@ -17,6 +17,7 @@ Mais na [página do Comando TV](https://awdigital.pt/tv-remote/).
 - **Escrever ou falar:** o texto, escrito ou dito ao telemóvel, vai para a caixa aberta na TV.
 - **Volume nos botões do telemóvel:** com a app aberta mexem no volume da TV (pode desligar-se nas opções).
 - **Desligar mais tarde:** mantém o botão de ligar e escolhe daqui a quanto tempo.
+- **Rotinas:** vários passos com um toque, por exemplo «Boa noite» baixa o volume e desliga a TV daqui a 30 minutos.
 - **Várias TVs:** toca no nome da TV para mudar entre a TV e a box.
 - **Apps:** as apps da TV com as imagens delas, e as funções da TV (definições, lareira, relógio, ecrã dividido, fundo).
 - **Ecrã:** a imagem da TV em direto, que também serve de zona de toque.
