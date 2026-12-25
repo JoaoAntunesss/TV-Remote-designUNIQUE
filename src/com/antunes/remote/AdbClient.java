@@ -289,16 +289,19 @@ final class AdbClient implements Remote {
 
     @Override public boolean connected() { return ready; }
 
+    /** One thread, so fast presses reach the box in order. */
+    private static final java.util.concurrent.ExecutorService KEYS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "keys"); t.setDaemon(true); return t; });
+
     /** Sends one shell line, without waiting for the result (keys must feel instant). */
     private void line(String cmd) {
-        new Thread(() -> {
+        KEYS.execute(() -> {
             try {
                 Stream s = shell;
                 if (s == null || s.closed) { openShell(); s = shell; }
                 if (s != null) { s.send((cmd + "\n").getBytes(StandardCharsets.UTF_8)); return; }
                 exec(cmd, 5000);
             } catch (Exception ignored) { }
-        }).start();
+        });
     }
 
     @Override public void key(int code, int direction) {

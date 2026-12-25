@@ -175,9 +175,11 @@ final class AtvClient implements Remote {
         running = true;
         int fails = 0;
         while (running) {
+            boolean on = false; // this connection already worked: the phone is paired
             try {
                 listener.onState("A ligar…", false);
                 SSLSocket s = open(6466);
+                s.setSoTimeout(45_000); // the TV pings every few seconds; silence means it is gone
                 remote = s;
                 remoteOut = s.getOutputStream();
                 InputStream in = s.getInputStream();
@@ -190,6 +192,7 @@ final class AtvClient implements Remote {
                                 .str(5, "atvremote").str(6, "1.0.0"))));
                     } else if (m.has(2)) {
                         Pb.send(remoteOut, new Pb().msg(2, new Pb().num(1, features)));
+                        on = true;
                         listener.onState("Ligado", true);
                     } else if (m.has(8)) {
                         Pb.Msg p = m.sub(8);
@@ -199,15 +202,15 @@ final class AtvClient implements Remote {
                         if (e != null) { imeCounter = e.num(1); fieldCounter = e.num(2); }
                     }
                 }
-            } catch (javax.net.ssl.SSLException e) {
-                remoteOut = null;
-                if (!running) return;
-                listener.onState("PAIR", false); // the TV rejects phones it has not paired with
-                running = false;
-                return;
             } catch (Exception e) {
                 remoteOut = null;
+                try { if (remote != null) remote.close(); } catch (IOException ignored) { }
                 if (!running) return;
+                if (e instanceof javax.net.ssl.SSLException && !on) {
+                    listener.onState("PAIR", false); // the TV rejects phones it has not paired with
+                    running = false;
+                    return;
+                }
                 fails++;
                 listener.onState(fails > 2 ? "TV desligada ou fora da rede" : "A ligar…", false);
                 try { Thread.sleep(Math.min(10_000, 1500L * fails)); } catch (InterruptedException ie) { return; }
@@ -223,10 +226,13 @@ final class AtvClient implements Remote {
 
     public boolean connected() { return remoteOut != null; }
 
+    /** One thread, so a press always reaches the TV before its release. */
+    private static final java.util.concurrent.ExecutorService SEND = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "keys"); t.setDaemon(true); return t; });
+
     private void send(Pb m) {
         OutputStream o = remoteOut;
         if (o == null) return;
-        new Thread(() -> { try { Pb.send(o, m); } catch (IOException ignored) { } }).start();
+        try { SEND.execute(() -> { try { Pb.send(o, m); } catch (IOException ignored) { } }); } catch (java.util.concurrent.RejectedExecutionException ignored) { }
     }
 
     /** direction: 1 = press, 2 = release, 3 = short press */
