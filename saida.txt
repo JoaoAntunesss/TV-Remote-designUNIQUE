@@ -1,0 +1,41 @@
+50:BUILD SUCCESSFUL in 1m 4s
+Daemon will be stopped at the end of the build 
+> Task :teste:preBuild UP-TO-DATE
+> Task :teste:preDebugBuild UP-TO-DATE
+> Task :teste:checkDebugAarMetadata
+> Task :teste:generateDebugResValues
+> Task :teste:javaPreCompileDebug
+> Task :teste:mapDebugSourceSetPaths
+> Task :teste:generateDebugResources
+> Task :teste:packageDebugResources
+> Task :teste:mergeDebugResources
+> Task :teste:createDebugCompatibleScreenManifests
+> Task :teste:extractDeepLinksDebug
+> Task :teste:parseDebugLocalResources
+> Task :teste:processDebugMainManifest
+> Task :teste:processDebugManifest
+> Task :teste:preDebugUnitTestBuild UP-TO-DATE
+> Task :teste:javaPreCompileDebugUnitTest
+> Task :teste:mergeDebugShaders
+> Task :teste:processDebugManifestForPackage
+> Task :teste:compileDebugShaders NO-SOURCE
+> Task :teste:generateDebugAssets UP-TO-DATE
+> Task :teste:mergeDebugAssets
+> Task :teste:processDebugJavaRes NO-SOURCE
+> Task :teste:processDebugUnitTestJavaRes NO-SOURCE
+> Task :teste:processDebugResources
+
+> Task :teste:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :teste:bundleDebugClassesToCompileJar
+> Task :teste:bundleDebugClassesToRuntimeJar
+> Task :teste:packageDebugUnitTestForUnitTest
+> Task :teste:compileDebugUnitTestJavaWithJavac
+> Task :teste:generateDebugUnitTestConfig
+> Task :teste:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798321916455.json
+
+BUILD SUCCESSFUL in 1m 4s
+24 actionable tasks: 24 executed
