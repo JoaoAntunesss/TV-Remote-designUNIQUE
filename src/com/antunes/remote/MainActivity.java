@@ -321,19 +321,19 @@ public class MainActivity extends Activity implements AtvClient.Listener {
         col.addView(pad, pp);
 
         col.addView(row(dp(54),
-                button(Icon.RETURN, TXT, dp(18), "Voltar", () -> key(AtvClient.K_BACK), null),
-                button(Icon.HOME, TXT, dp(18), "Ecrã inicial", () -> key(AtvClient.K_HOME), null),
-                button(Icon.MENU, TXT, dp(18), "Menu", () -> key(AtvClient.K_MENU), null)), lp(-1, -2, 0, dp(16), 0, 0));
+                named(button(Icon.RETURN, TXT, dp(18), "Voltar", () -> key(AtvClient.K_BACK), null), "Voltar"),
+                named(button(Icon.HOME, TXT, dp(18), "Ecrã inicial", () -> key(AtvClient.K_HOME), null), "Início"),
+                named(button(Icon.MENU, TXT, dp(18), "Menu", () -> key(AtvClient.K_MENU), null), "Menu")), lp(-1, -2, 0, dp(16), 0, 0));
 
         LinearLayout block = hlay();
         block.addView(rocker("Volume", Icon.PLUS, AtvClient.K_VOL_UP, Icon.MINUS, AtvClient.K_VOL_DOWN), new LinearLayout.LayoutParams(dp(72), dp(142)));
         LinearLayout mid = vlay();
         mid.addView(row(dp(66),
-                button(Icon.MUTE, TXT, dp(18), "Sem som", () -> key(AtvClient.K_MUTE), null),
-                button(Icon.INPUT, TXT, dp(18), "Fontes HDMI", this::sources, null)));
+                named(button(Icon.MUTE, TXT, dp(18), "Sem som", () -> key(AtvClient.K_MUTE), null), "Sem som"),
+                named(button(Icon.INPUT, TXT, dp(18), "Fontes HDMI", this::sources, null), "Fontes")));
         mid.addView(row(dp(66),
-                button(Icon.SEARCH, TXT, dp(18), "Pesquisar", () -> key(AtvClient.K_SEARCH), null),
-                button(Icon.KEYBOARD, TXT, dp(18), "Escrever ou falar", this::typeText, null)), lp(-1, -2, 0, dp(10), 0, 0));
+                named(button(Icon.SEARCH, TXT, dp(18), "Pesquisar", () -> key(AtvClient.K_SEARCH), null), "Pesquisar"),
+                named(button(Icon.KEYBOARD, TXT, dp(18), "Escrever ou falar", this::typeText, null), "Escrever")), lp(-1, -2, 0, dp(10), 0, 0));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, -2, 1f);
         mp.setMargins(dp(10), 0, dp(10), 0);
         block.addView(mid, mp);
@@ -1002,6 +1002,27 @@ public class MainActivity extends Activity implements AtvClient.Listener {
         v.setContentDescription(name);
         press(v, () -> { g.setColor(TXT); ic.setColor(BG); }, () -> { g.setColor(CARD); ic.setColor(color); }, act, held, 0);
         return v;
+    }
+
+    /** Puts the name under the icon, so nobody has to try a key to know what it does. */
+    private View named(View key, String label) {
+        FrameLayout f = (FrameLayout) key;
+        View iv = f.getChildAt(0);
+        f.removeView(iv);
+        LinearLayout c = vlay();
+        c.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(22), dp(22));
+        ip.gravity = Gravity.CENTER_HORIZONTAL;
+        c.addView(iv, ip);
+        TextView t = text(12, MUT, null);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f); // fixed size: the key does not grow with the phone's font
+        t.setText(label);
+        t.setSingleLine(true);
+        t.setGravity(Gravity.CENTER);
+        t.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); // the key already says its name
+        c.addView(t, lp(-1, -2, 0, dp(2), 0, 0));
+        f.addView(c, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        return f;
     }
 
     /** Tall key with two ends (volume, channel). Holding an end keeps going. */
