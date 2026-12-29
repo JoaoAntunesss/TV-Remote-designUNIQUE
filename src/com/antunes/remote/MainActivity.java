@@ -851,6 +851,7 @@ public class MainActivity extends Activity implements AtvClient.Listener {
             names.add("Esquecer esta TV"); acts.add(this::forgetTv);
         }
         names.add("Procurar atualização da app"); acts.add(() -> updater.check(true));
+        names.add("Ajuda e sugestões"); acts.add(() -> Help.open(this));
         dialog().setTitle("TV e opções").setItems(names.toArray(new String[0]), (d, w) -> acts.get(w).run()).show();
     }
 
